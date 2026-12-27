@@ -1,0 +1,25 @@
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+
+# Installed packages and tools
+node_modules/
+vendor/
+.venv/
+tools/composer.phar
+
+# Builds and caches
+frontend/.expo/
+frontend/dist/
+frontend/android/
+frontend/ios/
+__pycache__/
+.pytest_cache/
+.phpunit.result.cache
+*.log
+
+# Records, uploaded photos, training data and trained models never belong in Git
+backend/storage/app/private/attachments/
+ml/data/
+ml/models/

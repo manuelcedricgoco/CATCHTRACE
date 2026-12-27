@@ -1,0 +1,12 @@
+/* Browser-only details that React Native styles cannot express. */
+html, body, #root { height: 100%; }
+body { margin: 0; background: #0b2a4a; overflow: hidden; -webkit-font-smoothing: antialiased; }
+#root { display: flex; }
+:focus { outline: none; }
+:focus-visible { outline: 2px solid #0e7c86; outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible { outline: none; }
+* { scrollbar-width: thin; scrollbar-color: #aebcca transparent; }
+input::-webkit-search-cancel-button { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
