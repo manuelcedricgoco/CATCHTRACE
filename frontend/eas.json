@@ -3,10 +3,12 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "environment": "preview",
       "android": { "buildType": "apk" },
       "env": { "CATCHTRACE_ALLOW_HTTP": "1" }
     },
     "production": {
+      "environment": "production",
       "android": { "buildType": "app-bundle" }
     }
   }

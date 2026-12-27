@@ -53,16 +53,20 @@ export function Dialog({ open, onClose, title, description, children, footer, wi
 interface PopoverProps { open: boolean; onClose: () => void; anchor: RefObject<ViewRef | null>; title: string; children: ReactNode; width?: number }
 
 /** Opens next to its field on wide screens and as a bottom sheet on phones. */
-export function Popover({ open, onClose, anchor, title, children, width }: PopoverProps) {
+export function Popover({ open, ...props }: PopoverProps) {
+  // Mounted only while open, so every opening measures the field again.
+  return open ? <OpenPopover {...props} /> : null;
+}
+
+function OpenPopover({ onClose, anchor, title, children, width }: Omit<PopoverProps, 'open'>) {
   const { medium, width: screen, height } = useLayout();
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [place, setPlace] = useState<{ top: number } | { bottom: number } | null>(null);
+  // The first height decides the side. Filtering a list must not make it jump.
+  const [tall, setTall] = useState(0);
   useEffect(() => {
-    setPlace(null);
-    if (open && medium) anchor.current?.measureInWindow((x, y, w, h) => setBox({ x, y, w, h }));
-  }, [open, medium, anchor, screen, height]);
-  if (!open) return null;
+    if (medium) anchor.current?.measureInWindow((x, y, w, h) => setBox({ x, y, w, h }));
+  }, [medium, anchor, screen, height]);
 
   if (!medium) {
     return (
@@ -85,6 +89,11 @@ export function Popover({ open, onClose, anchor, title, children, width }: Popov
 
   const panelWidth = Math.max(width ?? 0, box?.w ?? 0, 240);
   const left = box ? Math.max(8, Math.min(box.x, screen - panelWidth - 8)) : 0;
+  const below = box ? box.y + box.h + 4 : 0;
+  const place = !box || !tall ? styles.unplaced
+    : below + tall <= height - 8 ? { top: below }
+    : box.y - tall - 4 >= 8 ? { bottom: height - box.y + 4 }
+    : { top: Math.max(8, height - tall - 8) };
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close" focusable={false} style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -93,14 +102,9 @@ export function Popover({ open, onClose, anchor, title, children, width }: Popov
           role="dialog"
           aria-label={title}
           onLayout={(event) => {
-            if (place) return;
-            const tall = event.nativeEvent.layout.height;
-            const below = box.y + box.h + 4;
-            if (below + tall <= height - 8) setPlace({ top: below });
-            else if (box.y - tall - 4 >= 8) setPlace({ bottom: height - box.y + 4 });
-            else setPlace({ top: Math.max(8, height - tall - 8) });
+            if (!tall) setTall(event.nativeEvent.layout.height);
           }}
-          style={[styles.popover, floating, { width: panelWidth, left, maxHeight: height - 16 }, place ?? styles.unplaced]}
+          style={[styles.popover, floating, { width: panelWidth, left, maxHeight: height - 16 }, place]}
         >
           {children}
         </View>

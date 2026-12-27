@@ -10,24 +10,24 @@ export interface Query<T> { data: T | undefined; error: string | null; reload: (
 export function useQuery<T>(read: (db: LocalDatabase) => Promise<T>, deps: unknown[] = []): Query<T> {
   const { db } = useServices();
   const [state, setState] = useState<{ data: T | undefined; error: string | null }>({ data: undefined, error: null });
+  const [attempt, setAttempt] = useState(0);
   const latest = useRef(read);
-  const run = useRef(0);
   useEffect(() => {
     latest.current = read;
   });
 
-  const load = useCallback(() => {
-    const id = ++run.current;
-    latest.current(db).then(
-      (data) => id === run.current && setState({ data, error: null }),
-      (error: Error) => id === run.current && setState((old) => ({ data: old.data, error: error.message })),
-    );
-  }, [db]);
-
-  const key = JSON.stringify(deps);
+  const key = `${attempt}|${JSON.stringify(deps)}`;
   useEffect(() => {
-    load();
+    let run = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = () => {
+      const id = ++run;
+      latest.current(db).then(
+        (data) => id === run && setState({ data, error: null }),
+        (error: Error) => id === run && setState((old) => ({ data: old.data, error: error.message })),
+      );
+    };
+    load();
     // A sync writes many groups in a row. One refresh afterwards is enough.
     const stop = db.onChange(() => {
       clearTimeout(timer);
@@ -36,37 +36,34 @@ export function useQuery<T>(read: (db: LocalDatabase) => Promise<T>, deps: unkno
     return () => {
       clearTimeout(timer);
       stop();
-      run.current++;
+      run = -1; // Answers that arrive after this are ignored.
     };
-  }, [db, load, key]);
+  }, [db, key]);
 
-  return { ...state, reload: load };
+  return { ...state, reload: useCallback(() => setAttempt((n) => n + 1), []) };
 }
 
 /** Reads from the server. For the few screens that need a connection, such as reports and accounts. */
 export function useRemote<T>(request: () => Promise<T>, deps: unknown[] = []): Query<T> & { loading: boolean; offline: boolean } {
-  const [state, setState] = useState<{ data: T | undefined; error: string | null; loading: boolean; offline: boolean }>({ data: undefined, error: null, loading: true, offline: false });
+  const [attempt, setAttempt] = useState(0);
+  const key = `${attempt}|${JSON.stringify(deps)}`;
+  const [state, setState] = useState<{ data: T | undefined; error: string | null; offline: boolean; answered: string | null }>({ data: undefined, error: null, offline: false, answered: null });
   const latest = useRef(request);
-  const run = useRef(0);
   useEffect(() => {
     latest.current = request;
   });
-  const load = useCallback(() => {
-    const id = ++run.current;
-    setState((old) => ({ ...old, loading: true }));
-    latest.current().then(
-      (data) => id === run.current && setState({ data, error: null, loading: false, offline: false }),
-      (error) => id === run.current && setState((old) => ({ data: old.data, error: errorText(error), loading: false, offline: error instanceof NetworkError })),
-    );
-  }, []);
-  const key = JSON.stringify(deps);
   useEffect(() => {
-    load();
+    let current = true;
+    latest.current().then(
+      (data) => current && setState({ data, error: null, offline: false, answered: key }),
+      (error) => current && setState((old) => ({ data: old.data, error: errorText(error), offline: error instanceof NetworkError, answered: key })),
+    );
     return () => {
-      run.current++;
+      current = false;
     };
-  }, [load, key]);
-  return { ...state, reload: load };
+  }, [key]);
+  // Loading until the answer to the current question is in, not to an earlier one.
+  return { data: state.data, error: state.error, offline: state.offline, loading: state.answered !== key, reload: useCallback(() => setAttempt((n) => n + 1), []) };
 }
 
 const memory = new Map<string, unknown>();
