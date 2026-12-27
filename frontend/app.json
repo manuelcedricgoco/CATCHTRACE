@@ -38,6 +38,8 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "owner": "manuelgoco",
+    "extra": { "eas": { "projectId": "b2817d25-fdf0-4f50-a51e-741ce9c79846" } }
   }
 }

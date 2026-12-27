@@ -176,10 +176,40 @@ The app is built by Expo's build service, which needs a free Expo account. Run t
 
 Keep the signing key that Expo creates. Without it, installed apps cannot be updated.
 
-To test a phone against your own computer, start the API with `--host=0.0.0.0`, allow port 8000 in the Windows firewall for private networks,
-and enter the computer's address under Server address on the sign-in screen, for example `192.168.1.10:8000`.
+The app is linked to the Expo project `@manuelgoco/catchtrace`. To build with another account, remove `owner` and `extra` from `app.json` and
+run `npx eas-cli@latest init`.
 
-These builds have not been made yet, because they need your Expo account. The app code itself bundles for Android without errors.
+### Test a phone against your own computer
+
+The phone and the computer must be on the same Wi-Fi.
+
+1. Start MySQL in the XAMPP control panel.
+2. Let other devices on your network reach port 8000. Windows asks for permission:
+
+   ```powershell
+   Start-Process powershell -Verb RunAs -ArgumentList '-Command','New-NetFirewallRule -DisplayName CATCHTRACE-test -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet'
+   ```
+
+3. Start the API in `backend`, open to the network. If Windows asks about PHP, choose to allow it, because a refusal blocks the phone:
+
+   ```powershell
+   $env:PHP_INI_SCAN_DIR = "$PWD\..\tools\php-ini"; C:\xampp\php\php.exe artisan serve --host=0.0.0.0 --port=8000
+   ```
+
+4. Find the computer's address. It is the IPv4 address of your Wi-Fi:
+
+   ```powershell
+   ipconfig
+   ```
+
+5. On the phone, open `http://192.168.1.10:8000/api/v1/auth/status` in the browser, with your own address. A short line of text means it works.
+6. In the app, tap **Server address** and enter `192.168.1.10:8000`, again with your own address. Then sign in.
+
+Do this only on a network you trust, because the connection is not encrypted. When you are done, stop the API and close the port:
+
+```powershell
+Start-Process powershell -Verb RunAs -ArgumentList '-Command','Remove-NetFirewallRule -DisplayName CATCHTRACE-test'
+```
 
 ## Backups
 
